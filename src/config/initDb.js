@@ -119,22 +119,24 @@ const initSchema = async () => {
     parametrosCatalogo
   );
 
-  // Cargar datos de prueba si las tablas están vacías
-  const checkClientes = await db.query('SELECT COUNT(*) FROM clientes');
-  if (parseInt(checkClientes.rows[0].count) === 0) {
-    await db.query(`
-      INSERT INTO clientes (nombre, telefono, direccion) VALUES
-      ('Despensa San Martín', '3755123456', 'Av. San Martín 450'),
-      ('Kiosco El Sol', '3755987654', 'Calle Belgrano 120'),
-      ('Supermercado Express', '3755112233', 'Ruta 13 Km 48');
+  // Cargar datos de prueba solo cuando se habilitan explícitamente.
+  if (process.env.SEED_DEMO_DATA === 'true') {
+    const checkClientes = await db.query('SELECT COUNT(*) FROM clientes');
+    if (parseInt(checkClientes.rows[0].count) === 0) {
+      await db.query(`
+        INSERT INTO clientes (nombre, telefono, direccion) VALUES
+        ('Despensa San Martín', '3755123456', 'Av. San Martín 450'),
+        ('Kiosco El Sol', '3755987654', 'Calle Belgrano 120'),
+        ('Supermercado Express', '3755112233', 'Ruta 13 Km 48');
 
-      INSERT INTO productos (nombre, precio_unitario) VALUES
-      ('Pan Común (kg)', 1200.00),
-      ('Facturas Surtidas (docena)', 3500.00),
-      ('Bizcochos de Grasa (kg)', 2800.00),
-      ('Galletas de Sal (kg)', 2200.00);
-    `);
-    console.log('🌱 Datos de prueba (clientes y productos) cargados correctamente.');
+        INSERT INTO productos (nombre, precio_unitario) VALUES
+        ('Pan Común (kg)', 1200.00),
+        ('Facturas Surtidas (docena)', 3500.00),
+        ('Bizcochos de Grasa (kg)', 2800.00),
+        ('Galletas de Sal (kg)', 2200.00);
+      `);
+      console.log('🌱 Datos de prueba (clientes y productos) cargados correctamente.');
+    }
   }
 };
 

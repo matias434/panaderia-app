@@ -427,8 +427,8 @@
           `Este pedido quedará asignado a ${repartidorAutenticado}.`;
 
         const [respuestaClientes, respuestaProductos] = await Promise.all([
-          fetch('/api/clientes', { cache: 'no-store' }),
-          fetch('/api/productos', { cache: 'no-store' })
+          fetch('/api/proveedor/clientes', { cache: 'no-store' }),
+          fetch('/api/proveedor/productos', { cache: 'no-store' })
         ]);
         if (!respuestaClientes.ok) throw new Error('No se pudieron cargar los revendedores');
         if (!respuestaProductos.ok) throw new Error('No se pudo cargar el catálogo de productos');
@@ -580,13 +580,13 @@
       };
 
       try {
-        const respuesta = await fetch('/api/productos', {
+        const respuesta = await fetch('/api/proveedor/productos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         const producto = await leerRespuesta(respuesta, 'No se pudo guardar el producto');
-        const catalogoRespuesta = await fetch('/api/productos', { cache: 'no-store' });
+        const catalogoRespuesta = await fetch('/api/proveedor/productos', { cache: 'no-store' });
         if (!catalogoRespuesta.ok) throw new Error('Se guardó el producto, pero no se pudo actualizar el catálogo');
         productosCatalogo = await catalogoRespuesta.json();
         refrescarSelectores(producto.id);

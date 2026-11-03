@@ -246,10 +246,28 @@
       body { background: white; margin: 0; }
       .comanda-ticket { border: 1px solid #000; width: 100%; max-width: 100%; margin-bottom: 20px; }
     }
+    #panel-acceso-recepcion { max-width: 420px; margin: 10vh auto; }
+    #error-acceso-recepcion { color: #a12622; }
   </style>
 </head>
 <body>
 
+  <section id="panel-acceso-recepcion" class="card no-print">
+    <h1>Acceso de Recepción</h1>
+    <form id="form-acceso-recepcion">
+      <label for="pin-recepcion">PIN de Secretaría</label>
+      <input id="pin-recepcion" type="password" inputmode="numeric" pattern="[0-9]{4,12}" minlength="4" maxlength="12" autocomplete="current-password" required style="width: 100%; box-sizing: border-box; padding: 10px; margin: 8px 0;">
+      <p id="error-acceso-recepcion" role="alert" hidden></p>
+      <button class="btn" type="submit">Ingresar</button>
+    </form>
+  </section>
+
+  <div id="barra-sesion-recepcion" class="card no-print" hidden>
+    <strong>Sesión de Recepción activa</strong>
+    <button id="cerrar-sesion-recepcion" class="btn btn-secondary" type="button" style="float: right;">Cerrar sesión</button>
+  </div>
+
+  <main id="contenido-recepcion" hidden>
   <!-- SECCIÓN 1: CARGA DE PEDIDOS -->
   <div class="card no-print">
     <h2>📝 Nuevo Pedido</h2>
@@ -375,6 +393,7 @@
 
   <!-- SECCIÓN 3: LISTADO Y COMANDAS PARA IMPRIMIR -->
   <div id="listado-pedidos"></div>
+  </main>
 
   <script>
     // Fecha actual por defecto
@@ -382,6 +401,83 @@
     document.getElementById('fecha_entrega').value = hoy;
     document.getElementById('filtro-fecha').value = hoy;
     let productosCatalogo = [];
+    const panelAccesoRecepcion = document.getElementById('panel-acceso-recepcion');
+    const contenidoRecepcion = document.getElementById('contenido-recepcion');
+    const barraSesionRecepcion = document.getElementById('barra-sesion-recepcion');
+    const formularioAccesoRecepcion = document.getElementById('form-acceso-recepcion');
+    const errorAccesoRecepcion = document.getElementById('error-acceso-recepcion');
+
+    function bloquearRecepcion(mensaje = '') {
+      contenidoRecepcion.hidden = true;
+      barraSesionRecepcion.hidden = true;
+      panelAccesoRecepcion.hidden = false;
+      errorAccesoRecepcion.textContent = mensaje;
+      errorAccesoRecepcion.hidden = !mensaje;
+      document.getElementById('listado-pedidos').replaceChildren();
+      document.getElementById('listado-pendientes').replaceChildren();
+    }
+
+    async function fetchRecepcion(url, opciones) {
+      const respuesta = await fetch(url, opciones);
+      if (respuesta.status === 401) {
+        bloquearRecepcion('La sesión venció. Ingresá nuevamente tu PIN.');
+        throw new Error('La sesión venció. Ingresá nuevamente tu PIN.');
+      }
+      return respuesta;
+    }
+
+    async function comprobarSesionRecepcion() {
+      try {
+        const respuesta = await fetch('/api/secretaria/sesion', { cache: 'no-store' });
+        if (respuesta.status === 401) {
+          bloquearRecepcion();
+          return;
+        }
+        if (!respuesta.ok) throw new Error('No se pudo comprobar la sesión');
+        panelAccesoRecepcion.hidden = true;
+        contenidoRecepcion.hidden = false;
+        barraSesionRecepcion.hidden = false;
+        await init();
+      } catch (error) {
+        bloquearRecepcion(error.message);
+      }
+    }
+
+    formularioAccesoRecepcion.addEventListener('submit', async evento => {
+      evento.preventDefault();
+      const boton = formularioAccesoRecepcion.querySelector('button[type="submit"]');
+      boton.disabled = true;
+      errorAccesoRecepcion.hidden = true;
+      try {
+        const respuesta = await fetch('/api/secretaria/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: document.getElementById('pin-recepcion').value })
+        });
+        const resultado = await respuesta.json();
+        if (!respuesta.ok) throw new Error(resultado.error || 'No se pudo iniciar sesión');
+        document.getElementById('pin-recepcion').value = '';
+        panelAccesoRecepcion.hidden = true;
+        contenidoRecepcion.hidden = false;
+        barraSesionRecepcion.hidden = false;
+        await init();
+      } catch (error) {
+        errorAccesoRecepcion.textContent = error.message;
+        errorAccesoRecepcion.hidden = false;
+      } finally {
+        boton.disabled = false;
+      }
+    });
+
+    document.getElementById('cerrar-sesion-recepcion').addEventListener('click', async () => {
+      try {
+        const respuesta = await fetch('/api/secretaria/logout', { method: 'POST' });
+        if (!respuesta.ok) throw new Error('No se pudo cerrar la sesión');
+        bloquearRecepcion();
+      } catch (error) {
+        alert(error.message);
+      }
+    });
 
     function obtenerGruposProductos() {
       const grupos = [
@@ -574,7 +670,7 @@
     document.getElementById('tipo_entrega').addEventListener('change', actualizarTipoEntrega);
 
     async function cargarCatalogoProductos() {
-      const res = await fetch('/api/productos', { cache: 'no-store' });
+      const res = await fetchRecepcion('/api/productos', { cache: 'no-store' });
       if (!res.ok) throw new Error('No se pudo cargar el catálogo de productos');
       productosCatalogo = await res.json();
       if (!Array.isArray(productosCatalogo) || productosCatalogo.length === 0) {
@@ -628,7 +724,7 @@
       }
 
       try {
-        const response = await fetch('/api/productos', {
+        const response = await fetchRecepcion('/api/productos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ nombre, categoria, subcategoria, unidad })
@@ -679,7 +775,7 @@
       boton.disabled = true;
 
       try {
-        const response = await fetch('/api/clientes', {
+        const response = await fetchRecepcion('/api/clientes', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ nombre })
@@ -701,8 +797,8 @@
     async function init() {
       try {
         const [resClientes, resProductos] = await Promise.all([
-          fetch('/api/clientes'),
-          fetch('/api/productos')
+          fetchRecepcion('/api/clientes'),
+          fetchRecepcion('/api/productos')
         ]);
         if (!resClientes.ok) throw new Error('No se pudieron cargar los clientes');
         if (!resProductos.ok) throw new Error('No se pudo cargar el catálogo de productos');
@@ -755,7 +851,7 @@
       };
 
       try {
-        const response = await fetch('/api/pedidos', {
+        const response = await fetchRecepcion('/api/pedidos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -793,7 +889,7 @@
       if (mostrarCarga) contenedor.innerHTML = '<p class="no-print">Cargando pedidos...</p>';
 
       try {
-        const res = await fetch(`/api/pedidos/fecha/${fecha}`);
+        const res = await fetchRecepcion(`/api/pedidos/fecha/${fecha}`);
         if (!res.ok) throw new Error('No se pudieron cargar los pedidos de esa fecha');
         const pedidos = await res.json();
 
@@ -817,7 +913,7 @@
       const cantidad = document.getElementById('cantidad-pendientes');
       const boton = document.getElementById('boton-pendientes');
       try {
-        const response = await fetch('/api/pedidos/pendientes');
+        const response = await fetchRecepcion('/api/pedidos/pendientes');
         if (!response.ok) throw new Error('No se pudieron consultar los pedidos pendientes');
         const pedidos = await response.json();
         cantidad.textContent = pedidos.length;
@@ -887,7 +983,7 @@
       if (!window.confirm(`¿Eliminar definitivamente ${encabezado}?\n\nSe borrarán también sus productos y no se puede deshacer.`)) return;
 
       try {
-        const response = await fetch(`/api/pedidos/${id}`, { method: 'DELETE' });
+        const response = await fetchRecepcion(`/api/pedidos/${id}`, { method: 'DELETE' });
         const resultado = await response.json();
         if (!response.ok) throw new Error(resultado.error || 'No se pudo eliminar el pedido');
         await cargarPedidos();
@@ -901,7 +997,7 @@
       if (!window.confirm(`¿Marcar el pedido #${id} como completado?`)) return;
 
       try {
-        const response = await fetch(`/api/pedidos/${id}/completar`, { method: 'PATCH' });
+        const response = await fetchRecepcion(`/api/pedidos/${id}/completar`, { method: 'PATCH' });
         const resultado = await response.json();
         if (!response.ok) throw new Error(resultado.error || 'No se pudo completar el pedido');
         await cargarPedidos();
@@ -911,9 +1007,9 @@
       }
     }
 
-    init();
+    comprobarSesionRecepcion();
     setInterval(() => {
-      if (document.visibilityState === 'visible') cargarPedidos(false);
+      if (!contenidoRecepcion.hidden && document.visibilityState === 'visible') cargarPedidos(false);
     }, 15000);
 
     function escaparHTML(texto) {

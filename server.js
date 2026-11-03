@@ -16,6 +16,10 @@ const duracionSesionMs = 12 * 60 * 60 * 1000;
 
 // Middlewares
 app.use(express.json());
+app.use('/api', (req, res, next) => {
+  if (/^\/(?:secretaria|proveedor)(?:\/|$)/.test(req.path)) return next();
+  return requiereSesionSecretaria(req, res, next);
+});
 
 // Servir archivos estáticos desde src/public
 app.use(express.static(path.join(__dirname, 'src', 'public')));
@@ -25,8 +29,14 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'public', 'recepcion.html'));
 });
 
-app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok' });
+app.get('/health', async (_req, res) => {
+  try {
+    await db.query('SELECT 1');
+    res.status(200).json({ status: 'ok' });
+  } catch (error) {
+    console.error('Health check: PostgreSQL no responde:', error);
+    res.status(503).json({ status: 'error' });
+  }
 });
 
 // ------------------ RUTAS DE LA API ------------------
@@ -86,7 +96,7 @@ app.get('/api/productos', async (req, res) => {
   }
 });
 
-app.post('/api/productos', async (req, res) => {
+async function crearProducto(req, res) {
   const { nombre, categoria, subcategoria, unidad } = req.body || {};
   const nombreNormalizado = typeof nombre === 'string' ? nombre.trim() : '';
   const categoriaNormalizada = typeof categoria === 'string' ? categoria.trim() : '';
@@ -128,7 +138,9 @@ app.post('/api/productos', async (req, res) => {
     console.error('Error al crear producto:', error);
     res.status(500).json({ error: 'No se pudo crear el producto' });
   }
-});
+}
+
+app.post('/api/productos', crearProducto);
 
 async function obtenerPedidos({ fecha, soloPendientes = false, repartidor, hastaFecha }) {
   const filtros = [];
@@ -262,10 +274,10 @@ function configurarCookieSecretaria(res, valor) {
   const segura = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'railway' || res.req.secure
     ? '; Secure'
     : '';
-  res.setHeader(
-    'Set-Cookie',
-    `${nombreCookieSecretaria}=${valor}; HttpOnly; SameSite=Strict; Path=/api/secretaria; Max-Age=${duracionSesionMs / 1000}${segura}`
-  );
+  res.setHeader('Set-Cookie', [
+    `${nombreCookieSecretaria}=${valor}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${duracionSesionMs / 1000}${segura}`,
+    `${nombreCookieSecretaria}=; HttpOnly; SameSite=Strict; Path=/api/secretaria; Max-Age=0${segura}`
+  ]);
 }
 
 function validarFechaISO(fecha) {
@@ -339,7 +351,8 @@ app.post('/api/secretaria/login', (req, res) => {
   res.json({ rol: 'secretaria' });
 });
 
-app.get('/api/secretaria/sesion', requiereSesionSecretaria, (_req, res) => {
+app.get('/api/secretaria/sesion', requiereSesionSecretaria, (req, res) => {
+  configurarCookieSecretaria(res, leerCookie(req, nombreCookieSecretaria));
   res.json({ rol: 'secretaria' });
 });
 
@@ -347,10 +360,10 @@ app.post('/api/secretaria/logout', (req, res) => {
   const segura = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'railway' || req.secure
     ? '; Secure'
     : '';
-  res.setHeader(
-    'Set-Cookie',
+  res.setHeader('Set-Cookie', [
+    `${nombreCookieSecretaria}=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0${segura}`,
     `${nombreCookieSecretaria}=; HttpOnly; SameSite=Strict; Path=/api/secretaria; Max-Age=0${segura}`
-  );
+  ]);
   res.status(204).end();
 });
 
@@ -570,7 +583,33 @@ app.get('/api/proveedor/sesion', requiereSesionProveedor, (req, res) => {
   res.json({ repartidor: req.repartidorAutenticado });
 });
 
+app.get('/api/proveedor/clientes', requiereSesionProveedor, async (_req, res) => {
+  try {
+    const result = await db.query('SELECT id, nombre FROM clientes ORDER BY nombre ASC');
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error al obtener clientes para Proveedor:', error);
+    res.status(500).json({ error: 'No se pudieron obtener los revendedores' });
+  }
+});
+
+app.get('/api/proveedor/productos', requiereSesionProveedor, async (_req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT id, nombre, precio_unitario, categoria, subcategoria, unidad
+       FROM productos
+       WHERE activo = TRUE AND categoria IN ('Mayorista', 'Minorista')
+       ORDER BY categoria ASC, subcategoria ASC, nombre ASC, unidad ASC`
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error al obtener productos para Proveedor:', error);
+    res.status(500).json({ error: 'No se pudo obtener el catálogo de productos' });
+  }
+});
+
 app.post('/api/proveedor/clientes', requiereSesionProveedor, (req, res) => crearCliente(req, res));
+app.post('/api/proveedor/productos', requiereSesionProveedor, crearProducto);
 
 app.post('/api/proveedor/logout', (req, res) => {
   res.setHeader(

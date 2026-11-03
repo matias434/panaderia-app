@@ -246,11 +246,19 @@
       ? fechaInicial
       : new Date().toISOString().split('T')[0];
 
+    function volverASecretariaSiVencioLaSesion(respuesta) {
+      if (respuesta.status !== 401) return false;
+      window.location.replace('/secretaria.html');
+      return true;
+    }
+
     async function cargarPedidos() {
       const fecha = document.getElementById('fecha').value;
       document.getElementById('resumen-produccion').hidden = true;
       document.getElementById('contenedor-comandas').hidden = false;
       const res = await fetch(`/api/pedidos/fecha/${fecha}`);
+      if (volverASecretariaSiVencioLaSesion(res)) return;
+      if (!res.ok) throw new Error(`Error al consultar pedidos (${res.status})`);
       const pedidos = await res.json();
 
       const contenedor = document.getElementById('contenedor-comandas');
@@ -342,6 +350,7 @@
 
       try {
         const response = await fetch(`/api/pedidos/fecha/${encodeURIComponent(fecha)}`);
+        if (volverASecretariaSiVencioLaSesion(response)) return;
         if (!response.ok) throw new Error(`Error al consultar pedidos (${response.status})`);
         const pedidos = await response.json();
 
@@ -446,12 +455,24 @@
       })[caracter]);
     }
 
-    // Abrir directamente el informe cuando se solicita desde Secretaría.
-    if (parametrosIniciales.get('vista') === 'productos') {
-      cargarResumenProduccion();
-    } else {
-      cargarPedidos();
+    async function iniciar() {
+      const respuesta = await fetch('/api/secretaria/sesion', { cache: 'no-store' });
+      if (volverASecretariaSiVencioLaSesion(respuesta)) return;
+      if (!respuesta.ok) throw new Error('No se pudo comprobar la sesión de Secretaría');
+      if (parametrosIniciales.get('vista') === 'productos') {
+        await cargarResumenProduccion();
+      } else {
+        await cargarPedidos();
+      }
     }
+
+    iniciar().catch(error => {
+      console.error('Error al iniciar la pantalla de pedidos:', error);
+      document.getElementById('contenedor-comandas').textContent =
+        'No se pudieron cargar los pedidos. Intentá nuevamente.';
+      document.getElementById('tablas-resumen-produccion').textContent =
+        'No se pudieron cargar los pedidos. Intentá nuevamente.';
+    });
   </script>
 </body>
 </html>
