@@ -7,7 +7,7 @@ const initSchema = require('./src/config/initDb');
 const app = express();
 const PORT = process.env.PORT || 3000;
 app.set('trust proxy', 1);
-const repartidores = ['Rodrigo', 'Elsa', 'Marcos'];
+const repartidores = ['Yoni', 'Elsa', 'Marcos'];
 const nombreCookieProveedor = 'proveedor_sesion';
 const nombreCookieSecretaria = 'secretaria_sesion';
 const intentosLoginProveedor = new Map();

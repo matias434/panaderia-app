@@ -45,7 +45,7 @@ No subir `.env` ni compartir sus valores. En plataformas de despliegue, configur
 
 ## Acceso de proveedores
 
-La pantalla móvil está en `/proveedor.html`. Cada repartidor inicia sesión con su nombre y un PIN individual de 4 a 12 dígitos. Configurar `PROVIDER_PIN_RODRIGO`, `PROVIDER_PIN_ELSA` y `PROVIDER_PIN_MARCOS` en `.env` local o en las variables privadas de la plataforma. Configurar también `PROVIDER_SESSION_SECRET` con un secreto aleatorio de al menos 32 caracteres; se puede generar con:
+La pantalla móvil está en `/proveedor.html`. Cada repartidor inicia sesión con su nombre y un PIN individual de 4 a 12 dígitos. Configurar `PROVIDER_PIN_YONI`, `PROVIDER_PIN_ELSA` y `PROVIDER_PIN_MARCOS` en `.env` local o en las variables privadas de la plataforma. Los pedidos anteriores de Rodrigo se conservan con su nombre en el historial. Configurar también `PROVIDER_SESSION_SECRET` con un secreto aleatorio de al menos 32 caracteres; se puede generar con:
 
 ```sh
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
@@ -69,7 +69,7 @@ El proyecto incluye `railway.json`: Railway inicia con `npm start` y verifica `/
 
 1. En Railway, crear un proyecto desde el repositorio privado `matias434/panaderia-app` y agregar un servicio PostgreSQL.
 2. En el servicio de la aplicación, crear la variable `DATABASE_URL` como referencia a la variable `DATABASE_URL` del servicio PostgreSQL (`${{Postgres.DATABASE_URL}}`, usando el nombre real del servicio).
-3. Configurar `PROVIDER_PIN_RODRIGO`, `PROVIDER_PIN_ELSA`, `PROVIDER_PIN_MARCOS`, `PROVIDER_SESSION_SECRET`, `SECRETARY_PIN` y `SECRETARY_SESSION_SECRET` como variables privadas del servicio. Los secretos de proveedor y Secretaría deben ser distintos.
+3. Configurar `PROVIDER_PIN_YONI`, `PROVIDER_PIN_ELSA`, `PROVIDER_PIN_MARCOS`, `PROVIDER_SESSION_SECRET`, `SECRETARY_PIN` y `SECRETARY_SESSION_SECRET` como variables privadas del servicio. Los secretos de proveedor y Secretaría deben ser distintos.
 4. Generar un dominio desde Networking y abrir `/` para Recepción, `/proveedor.html` para el repartidor o `/secretaria.html` para Secretaría. Si el servicio usa un dominio público de Railway, el enlace no equivale a una contraseña: cualquier persona que lo conozca puede abrir la página, aunque las operaciones requieren las sesiones correspondientes.
 
 Verificar el plan, los límites y el consumo vigentes en Railway antes de dejar los servicios activos.
