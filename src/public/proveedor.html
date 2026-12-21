@@ -64,6 +64,16 @@
     .resumen-cobro { border-top: 1px solid #e2d9d2; margin-top: 14px; padding-top: 10px; }
     .historial-pagos { margin: 8px 0; padding-left: 20px; }
     .cobro-form { border-top: 1px solid #e2d9d2; margin-top: 12px; padding-top: 12px; }
+    .saludo-fiestas {
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      border: 1px solid #e8cf8a;
+      border-radius: 9px;
+      background: #fff8df;
+      color: #72510c;
+      font-weight: 700;
+      text-align: center;
+    }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -76,6 +86,7 @@
 
     <section id="panel-acceso" class="panel">
       <h2>Acceso del repartidor</h2>
+      <p id="saludo-fiestas-proveedor" class="saludo-fiestas" hidden>🎄 ¡Felices fiestas! 🎉</p>
       <form id="form-acceso">
         <label for="repartidor">Soy</label>
         <select id="repartidor" required>
@@ -104,6 +115,23 @@
   </main>
 
   <script>
+    const saludoFiestasProveedor = document.getElementById('saludo-fiestas-proveedor');
+    const ahoraProveedor = new Date();
+    const fechaLocalProveedor = new Date(
+      ahoraProveedor.getFullYear(),
+      ahoraProveedor.getMonth(),
+      ahoraProveedor.getDate()
+    );
+    const inicioFiestasProveedor = new Date(2026, 11, 21);
+    const finFiestasProveedor = new Date(2027, 0, 2);
+    saludoFiestasProveedor.hidden = fechaLocalProveedor < inicioFiestasProveedor
+      || fechaLocalProveedor >= finFiestasProveedor;
+    if (!saludoFiestasProveedor.hidden) {
+      window.setTimeout(() => {
+        saludoFiestasProveedor.hidden = true;
+      }, Math.max(0, finFiestasProveedor.getTime() - Date.now()));
+    }
+
     const formularioAcceso = document.getElementById('form-acceso');
     const panelAcceso = document.getElementById('panel-acceso');
     const panelEnvios = document.getElementById('panel-envios');

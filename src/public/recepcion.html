@@ -248,12 +248,22 @@
     }
     #panel-acceso-recepcion { max-width: 420px; margin: 10vh auto; }
     #error-acceso-recepcion { color: #a12622; }
+    .saludo-fiestas {
+      padding: 10px 12px;
+      border: 1px solid #e8cf8a;
+      border-radius: 6px;
+      background: #fff8df;
+      color: #72510c;
+      font-weight: bold;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
 
   <section id="panel-acceso-recepcion" class="card no-print">
     <h1>Acceso de Recepción</h1>
+    <p id="saludo-fiestas-recepcion" class="saludo-fiestas" hidden>🎄 ¡Felices fiestas! 🎉</p>
     <form id="form-acceso-recepcion">
       <label for="pin-recepcion">PIN de Secretaría</label>
       <input id="pin-recepcion" type="password" inputmode="numeric" pattern="[0-9]{4,12}" minlength="4" maxlength="12" autocomplete="current-password" required style="width: 100%; box-sizing: border-box; padding: 10px; margin: 8px 0;">
@@ -406,6 +416,22 @@
     const barraSesionRecepcion = document.getElementById('barra-sesion-recepcion');
     const formularioAccesoRecepcion = document.getElementById('form-acceso-recepcion');
     const errorAccesoRecepcion = document.getElementById('error-acceso-recepcion');
+    const saludoFiestasRecepcion = document.getElementById('saludo-fiestas-recepcion');
+    const ahoraRecepcion = new Date();
+    const fechaLocalRecepcion = new Date(
+      ahoraRecepcion.getFullYear(),
+      ahoraRecepcion.getMonth(),
+      ahoraRecepcion.getDate()
+    );
+    const inicioFiestasRecepcion = new Date(2026, 11, 21);
+    const finFiestasRecepcion = new Date(2027, 0, 2);
+    saludoFiestasRecepcion.hidden = fechaLocalRecepcion < inicioFiestasRecepcion
+      || fechaLocalRecepcion >= finFiestasRecepcion;
+    if (!saludoFiestasRecepcion.hidden) {
+      window.setTimeout(() => {
+        saludoFiestasRecepcion.hidden = true;
+      }, Math.max(0, finFiestasRecepcion.getTime() - Date.now()));
+    }
 
     function bloquearRecepcion(mensaje = '') {
       contenidoRecepcion.hidden = true;
