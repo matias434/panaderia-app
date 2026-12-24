@@ -31,6 +31,13 @@
     .btn-secondary {
       background-color: #007bff;
     }
+    .btn:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+    [hidden] {
+      display: none !important;
+    }
 
     /* Estilos de la Comanda (Formato Ticket / Impresión) */
     .comanda-card {
@@ -122,6 +129,30 @@
       font-weight: bold;
     }
     .tabla-produccion tfoot { background: #f1f1f1; }
+    .pedido-del-dia {
+      background: white;
+      border: 1px solid #333;
+      padding: 14px;
+      margin: 16px 0;
+      break-inside: avoid;
+    }
+    .pedido-del-dia h2 {
+      margin: 0 0 10px;
+      border-bottom: 1px solid #333;
+      padding-bottom: 8px;
+    }
+    .pedido-del-dia p { margin: 6px 0; }
+    .pedido-del-dia table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    .pedido-del-dia th,
+    .pedido-del-dia td {
+      border: 1px solid #999;
+      padding: 7px;
+      text-align: left;
+    }
 
     @media (max-width: 600px) {
       body {
@@ -199,6 +230,11 @@
         padding: 7px;
       }
       body.imprimir-resumen-produccion .grupo-producto-produccion { break-inside: avoid; }
+      body.imprimir-resumen-produccion .pedido-del-dia {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin: 0 0 14px;
+      }
     }
   </style>
 </head>
@@ -206,10 +242,10 @@
 
   <!-- Panel de Control (Oculto al imprimir) -->
   <div class="no-print panel-control">
-    <h1>📄 Pedidos para Cocina</h1>
+    <h1 id="titulo-panel">📄 Pedidos para Cocina</h1>
     <label for="fecha">Fecha de Entrega: </label>
     <input type="date" id="fecha">
-    <label for="filtro-repartidor" style="margin-left: 12px;">Repartidor: </label>
+    <label id="etiqueta-filtro-repartidor" for="filtro-repartidor" style="margin-left: 12px;">Repartidor: </label>
     <select id="filtro-repartidor" onchange="cargarPedidos()">
       <option value="">Todos</option>
       <option value="Yoni">Yoni</option>
@@ -218,20 +254,20 @@
       <option value="Rodrigo">Rodrigo (histórico)</option>
       <option value="Retiro en local">Retiro en el local</option>
     </select>
-    <button class="btn btn-secondary" onclick="cargarPedidos()">Buscar Pedidos</button>
-    <button class="btn" onclick="window.print()">🖨️ Imprimir Hoja para Cocina</button>
-    <button class="btn btn-secondary" onclick="cargarResumenProduccion()">Ver total productos</button>
+    <button id="buscar-pedidos" class="btn btn-secondary" onclick="buscarPedidos()">Buscar Pedidos</button>
+    <button id="imprimir-cocina" class="btn" onclick="window.print()">🖨️ Imprimir Hoja para Cocina</button>
+    <button id="ver-total-productos" class="btn btn-secondary" onclick="cargarResumenProduccion()">Ver total productos</button>
     <a href="/secretaria.html" style="margin-left: 15px;">← Volver a Secretaría</a>
   </div>
 
   <section id="resumen-produccion" hidden>
     <div class="no-print">
-      <button class="btn" onclick="imprimirResumenProduccion()">🖨️ Imprimir total productos</button>
+      <button id="imprimir-resumen" class="btn" onclick="imprimirResumenProduccion()">🖨️ Imprimir total productos</button>
       <a class="btn btn-secondary" href="/secretaria.html">← Volver a Secretaría</a>
     </div>
-    <h1>🥖 Pedidos agrupados por producto</h1>
+    <h1 id="titulo-resumen">🥖 Pedidos agrupados por producto</h1>
     <h3 id="fecha-resumen-produccion"></h3>
-    <p>Se incluyen todos los repartidores y retiros del local para la fecha seleccionada. Los productos con distinta unidad se muestran por separado.</p>
+    <p id="descripcion-resumen">Se incluyen todos los repartidores y retiros del local para la fecha seleccionada. Los productos con distinta unidad se muestran por separado.</p>
     <div id="tablas-resumen-produccion"></div>
   </section>
 
@@ -241,16 +277,34 @@
   <script>
     // Configurar fecha por defecto a hoy
     const parametrosIniciales = new URLSearchParams(window.location.search);
+    const vistaPedidosDelDia = ['dia', 'productos'].includes(parametrosIniciales.get('vista'));
     const fechaInicial = parametrosIniciales.get('fecha');
     const fechaValida = fechaInicial && /^\d{4}-\d{2}-\d{2}$/.test(fechaInicial);
     document.getElementById('fecha').value = fechaValida
       ? fechaInicial
       : new Date().toISOString().split('T')[0];
 
+    if (vistaPedidosDelDia) {
+      document.getElementById('titulo-panel').textContent = 'Pedidos e impresión por fecha';
+      document.getElementById('etiqueta-filtro-repartidor').hidden = true;
+      document.getElementById('filtro-repartidor').hidden = true;
+      document.getElementById('imprimir-cocina').hidden = true;
+      document.getElementById('ver-total-productos').hidden = true;
+      document.getElementById('buscar-pedidos').textContent = 'Buscar pedidos del día';
+      document.getElementById('imprimir-resumen').textContent = '🖨️ Imprimir todos los pedidos del día';
+      document.getElementById('titulo-resumen').textContent = 'Pedidos completos del día';
+      document.getElementById('descripcion-resumen').textContent =
+        'Se muestran todos los pedidos de la fecha, con sus datos y detalles originales.';
+    }
+
     function volverASecretariaSiVencioLaSesion(respuesta) {
       if (respuesta.status !== 401) return false;
       window.location.replace('/secretaria.html');
       return true;
+    }
+
+    function buscarPedidos() {
+      return vistaPedidosDelDia ? cargarResumenProduccion() : cargarPedidos();
     }
 
     async function cargarPedidos() {
@@ -338,13 +392,17 @@
     async function cargarResumenProduccion() {
       const fecha = document.getElementById('fecha').value;
       if (!fecha) {
+        document.getElementById('resumen-produccion').hidden = true;
+        document.getElementById('imprimir-resumen').disabled = true;
         alert('Seleccioná una fecha de entrega');
         return;
       }
 
       const resumen = document.getElementById('resumen-produccion');
       const contenedor = document.getElementById('tablas-resumen-produccion');
+      const botonImprimir = document.getElementById('imprimir-resumen');
       resumen.hidden = false;
+      botonImprimir.disabled = true;
       document.getElementById('fecha-resumen-produccion').textContent = `Fecha de entrega: ${fecha}`;
       contenedor.innerHTML = '<p>Cargando pedidos…</p>';
       document.getElementById('contenedor-comandas').hidden = true;
@@ -358,6 +416,12 @@
         if (!Array.isArray(pedidos)) throw new Error('La respuesta de pedidos no es válida');
         if (pedidos.length === 0) {
           contenedor.innerHTML = '<p>No hay pedidos registrados para esta fecha.</p>';
+          return;
+        }
+
+        if (vistaPedidosDelDia) {
+          contenedor.innerHTML = pedidos.map(crearPedidoDelDia).join('');
+          botonImprimir.disabled = false;
           return;
         }
 
@@ -420,17 +484,51 @@
             </table>
           </section>
         `).join('');
+        botonImprimir.disabled = false;
       } catch (error) {
-        console.error('Error al cargar el detalle agrupado por producto:', error);
+        console.error('Error al cargar los pedidos por fecha:', error);
         contenedor.innerHTML = '<p>No se pudieron cargar los pedidos. Intentá nuevamente.</p>';
       }
     }
 
+    function crearPedidoDelDia(pedido) {
+      const retiro = pedido.tipo_entrega === 'Retiro en local';
+      const entrega = retiro
+        ? `Retiro en el local${pedido.sucursal_retiro ? ` — ${pedido.sucursal_retiro}` : ''}`
+        : `Reparto — ${pedido.repartidor || 'Sin asignar'}`;
+      const estado = String(pedido.estado || 'Pendiente').toLowerCase() === 'completado'
+        ? 'Completado'
+        : 'Pendiente';
+      const items = Array.isArray(pedido.items) ? pedido.items : [];
+
+      return `
+        <article class="pedido-del-dia">
+          <h2>Pedido #${Number(pedido.id)} — ${escaparHTML(pedido.cliente_nombre || (retiro ? 'Retiro en el local' : 'Sin destinatario'))}</h2>
+          <p><strong>Creado por:</strong> ${escaparHTML(pedido.creado_por || 'Recepción')}</p>
+          <p><strong>Fecha y hora de creación:</strong> ${escaparHTML(pedido.creado_en || 'No disponible')}</p>
+          <p><strong>Fecha de entrega:</strong> ${escaparHTML(pedido.fecha_entrega)}</p>
+          <p><strong>Entrega:</strong> ${escaparHTML(entrega)}</p>
+          <p><strong>Estado:</strong> ${estado}</p>
+          <table>
+            <thead><tr><th>Cantidad</th><th>Producto y detalles</th></tr></thead>
+            <tbody>
+              ${items.length
+                ? items.map(item => `
+                  <tr>
+                    <td>${escaparHTML(item.cantidad)} ${escaparHTML(item.unidad || '')}</td>
+                    <td>${escaparHTML(item.producto_nombre || 'Producto sin nombre')}${item.descripcion ? `<br><strong>Descripción:</strong> ${escaparHTML(item.descripcion)}` : ''}</td>
+                  </tr>
+                `).join('')
+                : '<tr><td colspan="2">Sin detalles</td></tr>'
+              }
+            </tbody>
+          </table>
+        </article>
+      `;
+    }
+
     function imprimirResumenProduccion() {
-      if (document.getElementById('resumen-produccion').hidden) {
-        alert('Primero seleccioná una fecha y presioná “Ver totales agrupados por producto”.');
-        return;
-      }
+      if (document.getElementById('resumen-produccion').hidden || document.getElementById('imprimir-resumen').disabled) return;
       document.body.classList.add('imprimir-resumen-produccion');
       window.print();
     }
@@ -462,7 +560,7 @@
       const respuesta = await fetch('/api/secretaria/sesion', { cache: 'no-store' });
       if (volverASecretariaSiVencioLaSesion(respuesta)) return;
       if (!respuesta.ok) throw new Error('No se pudo comprobar la sesión de Secretaría');
-      if (parametrosIniciales.get('vista') === 'productos') {
+      if (vistaPedidosDelDia) {
         await cargarResumenProduccion();
       } else {
         await cargarPedidos();

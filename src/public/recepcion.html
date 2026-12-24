@@ -412,8 +412,13 @@
   </main>
 
   <script>
-    // Fecha actual por defecto
-    const hoy = new Date().toISOString().split('T')[0];
+    function obtenerFechaActualArgentina() {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Argentina/Buenos_Aires'
+      }).format(new Date());
+    }
+
+    let hoy = obtenerFechaActualArgentina();
     document.getElementById('fecha_entrega').value = hoy;
     document.getElementById('filtro-fecha').value = hoy;
     let productosCatalogo = [];
@@ -423,6 +428,18 @@
     const formularioAccesoRecepcion = document.getElementById('form-acceso-recepcion');
     const errorAccesoRecepcion = document.getElementById('error-acceso-recepcion');
     const saludoFiestasRecepcion = document.getElementById('saludo-fiestas-recepcion');
+
+    function actualizarFechaRecepcion() {
+      const fechaActual = obtenerFechaActualArgentina();
+      if (fechaActual === hoy) return;
+
+      hoy = fechaActual;
+      const fechaEntrega = document.getElementById('fecha_entrega');
+      const filtroFecha = document.getElementById('filtro-fecha');
+      if (!fechaEntrega.value || fechaEntrega.value < hoy) fechaEntrega.value = hoy;
+      if (!filtroFecha.value || filtroFecha.value < hoy) filtroFecha.value = hoy;
+    }
+
     const ahoraRecepcion = new Date();
     const fechaLocalRecepcion = new Date(
       ahoraRecepcion.getFullYear(),
@@ -859,6 +876,7 @@
     // Guardar pedido y LIMPIAR formulario
     document.getElementById('form-pedido').addEventListener('submit', async (e) => {
       e.preventDefault();
+      actualizarFechaRecepcion();
       const filaSinProducto = Array.from(document.querySelectorAll('.item-pedido'))
         .find(fila => !fila.querySelector('.producto-select').value);
       if (filaSinProducto) {
@@ -919,6 +937,7 @@
 
     // Consultar pedidos por fecha
     async function cargarPedidos(mostrarCarga = true) {
+      actualizarFechaRecepcion();
       const fecha = document.getElementById('filtro-fecha').value;
       const contenedor = document.getElementById('listado-pedidos');
       if (mostrarCarga) contenedor.innerHTML = '<p class="no-print">Cargando pedidos...</p>';

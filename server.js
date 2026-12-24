@@ -142,7 +142,7 @@ async function crearProducto(req, res) {
 
 app.post('/api/productos', crearProducto);
 
-async function obtenerPedidos({ fecha, soloPendientes = false, repartidor, hastaFecha }) {
+async function obtenerPedidos({ fecha, soloPendientes = false, repartidor, hastaFecha, desdeFecha }) {
   const filtros = [];
   const parametros = [];
 
@@ -160,6 +160,10 @@ async function obtenerPedidos({ fecha, soloPendientes = false, repartidor, hasta
     parametros.push(hastaFecha);
     filtros.push(`p.fecha_entrega::DATE <= $${parametros.length}::DATE`);
   }
+  if (desdeFecha) {
+    parametros.push(desdeFecha);
+    filtros.push(`p.fecha_entrega::DATE >= $${parametros.length}::DATE`);
+  }
 
   const query = `
     SELECT 
@@ -170,6 +174,7 @@ async function obtenerPedidos({ fecha, soloPendientes = false, repartidor, hasta
       p.repartidor,
       p.sucursal_retiro,
       p.creado_por,
+      TO_CHAR(p.creado_en, 'DD/MM/YYYY HH24:MI') AS creado_en,
       COALESCE(p.cliente_nombre, c.nombre) AS cliente_nombre,
       COALESCE(
         JSON_AGG(
@@ -186,8 +191,8 @@ async function obtenerPedidos({ fecha, soloPendientes = false, repartidor, hasta
     LEFT JOIN detalle_pedidos dp ON dp.pedido_id = p.id
     LEFT JOIN productos pr ON dp.producto_id = pr.id
     ${filtros.length ? `WHERE ${filtros.join(' AND ')}` : ''}
-    GROUP BY p.id, p.fecha_entrega, p.tipo_entrega, p.estado, p.repartidor, p.sucursal_retiro, p.creado_por, p.cliente_nombre, c.nombre
-    ORDER BY ${soloPendientes || hastaFecha ? 'p.fecha_entrega ASC, p.id ASC' : 'p.id DESC'};
+    GROUP BY p.id, p.fecha_entrega, p.tipo_entrega, p.estado, p.repartidor, p.sucursal_retiro, p.creado_por, p.creado_en, p.cliente_nombre, c.nombre
+    ORDER BY ${soloPendientes || hastaFecha || desdeFecha ? 'p.fecha_entrega ASC, p.id ASC' : 'p.id DESC'};
   `;
 
   const { rows } = await db.query(query, parametros);
@@ -287,7 +292,7 @@ function validarFechaISO(fecha) {
   return Number.isFinite(fechaParseada.getTime()) && fechaParseada.toISOString().slice(0, 10) === fecha;
 }
 
-function obtenerFechaArgentina() {
+function obtenerFechaArgentina(diasDesplazamiento = 0) {
   const partes = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Argentina/Buenos_Aires',
     year: 'numeric',
@@ -295,7 +300,12 @@ function obtenerFechaArgentina() {
     day: '2-digit'
   }).formatToParts(new Date());
   const valores = Object.fromEntries(partes.map(parte => [parte.type, parte.value]));
-  return `${valores.year}-${valores.month}-${valores.day}`;
+  const fecha = new Date(Date.UTC(
+    Number(valores.year),
+    Number(valores.month) - 1,
+    Number(valores.day) + diasDesplazamiento
+  ));
+  return fecha.toISOString().slice(0, 10);
 }
 
 function configurarCookieProveedor(res, valor) {
@@ -434,6 +444,16 @@ app.get('/api/secretaria/pedidos', requiereSesionSecretaria, async (req, res) =>
   } catch (error) {
     console.error('Error al consultar pedidos de Secretaría:', error);
     res.status(500).json({ error: 'No se pudieron consultar los pedidos para el reparto' });
+  }
+});
+
+app.get('/api/secretaria/pedidos-futuros', requiereSesionSecretaria, async (_req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await obtenerPedidos({ desdeFecha: obtenerFechaArgentina(1) }));
+  } catch (error) {
+    console.error('Error al consultar pedidos futuros de Secretaría:', error);
+    res.status(500).json({ error: 'No se pudieron consultar los pedidos futuros' });
   }
 });
 
@@ -981,10 +1001,10 @@ app.post('/api/proveedor/pedidos', requiereSesionProveedor, (req, res) =>
     : guardarPedido(req, res, req.repartidorAutenticado)
 );
 
-// 4. Obtener los pedidos pendientes, independientemente de su fecha
+// 4. Obtener los pedidos pendientes de hoy o fechas futuras
 app.get('/api/pedidos/pendientes', async (req, res) => {
   try {
-    res.json(await obtenerPedidos({ soloPendientes: true }));
+    res.json(await obtenerPedidos({ soloPendientes: true, desdeFecha: obtenerFechaArgentina() }));
   } catch (error) {
     console.error('Error al obtener pedidos pendientes:', error);
     res.status(500).json({ error: 'Error al obtener pedidos pendientes' });

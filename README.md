@@ -8,6 +8,12 @@ Los productos se eligen del catálogo en Recepción, agrupados en Mayorista y Mi
 
 Desde Recepción se puede abrir e imprimir, para la fecha seleccionada, los pedidos agrupados por producto y unidad, con cantidad, destinatario, fecha, repartidor y total por grupo. No se hacen conversiones entre unidades.
 
+Los pedidos pendientes de fechas anteriores dejan de aparecer en la lista de pendientes de Recepción al comenzar el día siguiente. Los pedidos se conservan y pueden consultarse seleccionando su fecha.
+
+Desde Secretaría hay un único flujo de impresión por fecha: muestra todos los pedidos del día y permite imprimirlos juntos, cada uno con sus datos de creación, entrega, productos y descripciones.
+
+Secretaría también avisa de los pedidos con fecha futura, agrupados por día y producto, con un acceso directo a los detalles e impresión de cada fecha.
+
 Desde las tarjetas de pedido en Recepción se puede eliminar definitivamente un pedido con confirmación; también se eliminan sus renglones de detalle.
 
 ## Requisitos

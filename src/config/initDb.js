@@ -57,6 +57,8 @@ const initSchema = async () => {
   await db.query('ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS sucursal_retiro VARCHAR(50)');
   await db.query('ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS cliente_nombre VARCHAR(100)');
   await db.query("ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS creado_por VARCHAR(30) NOT NULL DEFAULT 'Recepción'");
+  await db.query('ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS creado_en TIMESTAMP');
+  await db.query('ALTER TABLE pedidos ALTER COLUMN creado_en SET DEFAULT CURRENT_TIMESTAMP');
   await db.query('ALTER TABLE detalle_pedidos ADD COLUMN IF NOT EXISTS producto_nombre VARCHAR(150)');
   await db.query('ALTER TABLE detalle_pedidos ADD COLUMN IF NOT EXISTS unidad VARCHAR(30)');
   await db.query('ALTER TABLE detalle_pedidos ADD COLUMN IF NOT EXISTS precio_unitario NUMERIC(12,2)');
