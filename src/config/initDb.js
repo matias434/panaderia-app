@@ -35,6 +35,7 @@ const initSchema = async () => {
       tipo_entrega VARCHAR(20) DEFAULT 'reparto',
       estado VARCHAR(20) DEFAULT 'pendiente',
       repartidor VARCHAR(20),
+      sucursal_retiro VARCHAR(50),
       creado_por VARCHAR(30) NOT NULL DEFAULT 'Recepción',
       creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
@@ -53,6 +54,7 @@ const initSchema = async () => {
   `);
 
   await db.query('ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS repartidor VARCHAR(20)');
+  await db.query('ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS sucursal_retiro VARCHAR(50)');
   await db.query('ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS cliente_nombre VARCHAR(100)');
   await db.query("ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS creado_por VARCHAR(30) NOT NULL DEFAULT 'Recepción'");
   await db.query('ALTER TABLE detalle_pedidos ADD COLUMN IF NOT EXISTS producto_nombre VARCHAR(150)');

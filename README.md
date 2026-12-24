@@ -2,6 +2,8 @@
 
 Aplicación web para cargar pedidos de reparto a revendedores y pedidos particulares con retiro en el local. Permite consultar pedidos por fecha, ver los pendientes y preparar las comandas para cocina.
 
+Al cargar un pedido para retirar, Recepción solicita la sucursal: 25 de Mayo o Santa Rita. La sucursal queda guardada y se muestra en las comandas y en Secretaría.
+
 Los productos se eligen del catálogo en Recepción, agrupados en Mayorista y Minorista (Dulce/Salado). Cada opción tiene su unidad o presentación definida para evitar errores de escritura y sumar unidades incompatibles. El catálogo se carga idempotentemente al iniciar el servidor; sus definiciones están en `src/config/catalogoProductos.js`. Las opciones retiradas o corregidas dejan de aparecer al reiniciar; los pedidos históricos conservan el nombre y la unidad con que se guardaron.
 
 Desde Recepción se puede abrir e imprimir, para la fecha seleccionada, los pedidos agrupados por producto y unidad, con cantidad, destinatario, fecha, repartidor y total por grupo. No se hacen conversiones entre unidades.

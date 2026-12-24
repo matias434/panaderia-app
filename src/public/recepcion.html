@@ -305,6 +305,12 @@
       </div>
 
       <div id="datos-retiro" hidden>
+        <label for="sucursal_retiro">Sucursal de retiro:</label><br>
+        <select id="sucursal_retiro" style="width: 100%; padding: 8px; margin-bottom: 10px;">
+          <option value="">-- Seleccionar sucursal --</option>
+          <option value="25 de Mayo">25 de Mayo</option>
+          <option value="Santa Rita">Santa Rita</option>
+        </select><br>
         <label for="cliente_nombre">Nombre de la persona que retira:</label><br>
         <input id="cliente_nombre" type="text" maxlength="100" placeholder="Nombre y apellido" style="width: 100%; box-sizing: border-box; padding: 8px; margin-bottom: 10px;"><br>
       </div>
@@ -690,6 +696,7 @@
       document.getElementById('datos-retiro').hidden = !esRetiro;
       document.getElementById('cliente_id').required = !esRetiro;
       document.getElementById('repartidor').required = !esRetiro;
+      document.getElementById('sucursal_retiro').required = esRetiro;
       document.getElementById('cliente_nombre').required = esRetiro;
     }
 
@@ -865,6 +872,7 @@
       
       const payload = {
         tipo_entrega: document.getElementById('tipo_entrega').value,
+        sucursal_retiro: document.getElementById('sucursal_retiro').value || null,
         cliente_id: document.getElementById('cliente_id').value || null,
         cliente_nombre: document.getElementById('cliente_nombre').value.trim(),
         repartidor: document.getElementById('repartidor').value || null,
@@ -892,6 +900,7 @@
           document.getElementById('cliente_id').selectedIndex = 0;
           document.getElementById('repartidor').selectedIndex = 0;
           document.getElementById('cliente_nombre').value = '';
+          document.getElementById('sucursal_retiro').selectedIndex = 0;
           document.getElementById('tipo_entrega').value = 'Reparto';
           actualizarTipoEntrega();
           document.getElementById('fecha_entrega').value = hoy;
@@ -977,7 +986,7 @@
       const fecha = escaparHTML(pedido.fecha_entrega);
       const creadoPor = escaparHTML(pedido.creado_por || 'Recepción');
       const tipoEntrega = pedido.tipo_entrega === 'Retiro en local'
-        ? 'Retiro en el local'
+        ? `Retiro en el local${pedido.sucursal_retiro ? ` — ${pedido.sucursal_retiro}` : ''}`
         : `Reparto — ${pedido.repartidor || 'Sin asignar'}`;
       div.innerHTML = `
         <span class="origen-pedido">Creado por: ${creadoPor}</span>

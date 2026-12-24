@@ -278,7 +278,7 @@
         : pedidos;
       const grupos = pedidosFiltrados.reduce((resultado, pedido) => {
         const grupo = pedido.tipo_entrega === 'Retiro en local'
-          ? 'Retiro en local'
+          ? `Retiro en local${pedido.sucursal_retiro ? ` — ${pedido.sucursal_retiro}` : ''}`
           : pedido.repartidor || 'Sin asignar';
         (resultado[grupo] ||= []).push(pedido);
         return resultado;
@@ -292,8 +292,8 @@
       Object.entries(grupos).forEach(([grupoNombre, pedidosDelGrupo]) => {
         const grupo = document.createElement('section');
         grupo.className = 'grupo-repartidor';
-        const encabezado = grupoNombre === 'Retiro en local'
-          ? 'Pedidos para cocina — Retiro en el local'
+        const encabezado = grupoNombre.startsWith('Retiro en local')
+          ? `Pedidos para cocina — ${escaparHTML(grupoNombre)}`
           : `Pedidos para cocina — Repartidor: ${escaparHTML(grupoNombre)}`;
         grupo.innerHTML = `<h1>${encabezado}</h1>`;
 
@@ -302,7 +302,7 @@
           const completado = String(p.estado || 'Pendiente').toLowerCase() === 'completado';
           div.className = `comanda-card ${completado ? 'pedido-completado' : 'pedido-pendiente'}`;
           const tipoEntrega = p.tipo_entrega === 'Retiro en local'
-            ? 'Retiro en el local'
+            ? `Retiro en el local${p.sucursal_retiro ? ` — ${p.sucursal_retiro}` : ''}`
             : `Reparto — ${p.repartidor || 'Sin asignar'}`;
           div.innerHTML = `
             <div class="comanda-header">
@@ -406,7 +406,9 @@
                     <td>${formatearCantidad(cantidad)}${producto.unidad ? ` ${escaparHTML(producto.unidad)}` : ''}</td>
                     <td>${escaparHTML(pedido.cliente_nombre || (pedido.tipo_entrega === 'Retiro en local' ? 'Retiro en el local' : 'Sin destinatario'))}</td>
                     <td>${escaparHTML(pedido.fecha_entrega)}</td>
-                    <td>${escaparHTML(pedido.repartidor || (pedido.tipo_entrega === 'Retiro en local' ? 'Retiro en el local' : 'Sin asignar'))}</td>
+                    <td>${escaparHTML(pedido.tipo_entrega === 'Retiro en local'
+                      ? `Retiro en el local${pedido.sucursal_retiro ? ` — ${pedido.sucursal_retiro}` : ''}`
+                      : pedido.repartidor || 'Sin asignar')}</td>
                   </tr>
                 `).join('')}
               </tbody>

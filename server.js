@@ -168,6 +168,7 @@ async function obtenerPedidos({ fecha, soloPendientes = false, repartidor, hasta
       p.tipo_entrega, 
       p.estado,
       p.repartidor,
+      p.sucursal_retiro,
       p.creado_por,
       COALESCE(p.cliente_nombre, c.nombre) AS cliente_nombre,
       COALESCE(
@@ -185,7 +186,7 @@ async function obtenerPedidos({ fecha, soloPendientes = false, repartidor, hasta
     LEFT JOIN detalle_pedidos dp ON dp.pedido_id = p.id
     LEFT JOIN productos pr ON dp.producto_id = pr.id
     ${filtros.length ? `WHERE ${filtros.join(' AND ')}` : ''}
-    GROUP BY p.id, p.fecha_entrega, p.tipo_entrega, p.estado, p.repartidor, p.creado_por, p.cliente_nombre, c.nombre
+    GROUP BY p.id, p.fecha_entrega, p.tipo_entrega, p.estado, p.repartidor, p.sucursal_retiro, p.creado_por, p.cliente_nombre, c.nombre
     ORDER BY ${soloPendientes || hastaFecha ? 'p.fecha_entrega ASC, p.id ASC' : 'p.id DESC'};
   `;
 
@@ -381,6 +382,7 @@ app.get('/api/secretaria/pedidos', requiereSesionSecretaria, async (req, res) =>
          TO_CHAR(p.fecha_entrega, 'YYYY-MM-DD') AS fecha_entrega,
          p.estado,
          p.repartidor,
+         p.sucursal_retiro,
          COALESCE(p.cliente_nombre, c.nombre) AS cliente_nombre,
          COALESCE(detalles.items, '[]'::JSON) AS items,
          detalles.total_pedido,
@@ -855,6 +857,7 @@ async function guardarPedido(req, res, repartidorAutenticado = null) {
       cliente_nombre,
       fecha_entrega,
       tipo_entrega = 'Reparto',
+      sucursal_retiro,
       repartidor,
       items
     } = req.body || {};
@@ -868,6 +871,10 @@ async function guardarPedido(req, res, repartidorAutenticado = null) {
 
     if (esRetiro && (typeof cliente_nombre !== 'string' || !cliente_nombre.trim())) {
       return res.status(400).json({ error: 'Escribí el nombre de la persona que retira el pedido' });
+    }
+
+    if (esRetiro && !['25 de Mayo', 'Santa Rita'].includes(sucursal_retiro)) {
+      return res.status(400).json({ error: 'Seleccioná una sucursal de retiro válida' });
     }
 
     if (!esRetiro && (!cliente_id || !repartidores.includes(repartidorPedido))) {
@@ -916,14 +923,15 @@ async function guardarPedido(req, res, repartidorAutenticado = null) {
 
     // Insertar cabecera del pedido
     const resPedido = await client.query(
-      `INSERT INTO pedidos (cliente_id, cliente_nombre, fecha_entrega, estado, tipo_entrega, repartidor, creado_por)
-       VALUES ($1, $2, $3, 'Pendiente', $4, $5, $6) RETURNING id`,
+      `INSERT INTO pedidos (cliente_id, cliente_nombre, fecha_entrega, estado, tipo_entrega, repartidor, sucursal_retiro, creado_por)
+       VALUES ($1, $2, $3, 'Pendiente', $4, $5, $6, $7) RETURNING id`,
       [
         esRetiro ? null : cliente_id,
         esRetiro ? cliente_nombre.trim() : null,
         fecha_entrega,
         tipo_entrega,
         esRetiro ? null : repartidorPedido,
+        esRetiro ? sucursal_retiro : null,
         creadoPor
       ]
     );
@@ -943,6 +951,7 @@ async function guardarPedido(req, res, repartidorAutenticado = null) {
     res.status(201).json({
       id: pedidoId,
       tipo_entrega,
+      sucursal_retiro: esRetiro ? sucursal_retiro : null,
       repartidor: esRetiro ? null : repartidorPedido,
       creado_por: creadoPor,
       mensaje: 'Pedido creado exitosamente'
